@@ -123,11 +123,24 @@
     );
   }
 
+  /* "ICSME’25", "TSE’26": the compact label used in a thread's one-line summary */
+  const shortVenue = p => `${p.venue.replace(/^(IEEE|ACM)\s+/, '')}’${String(p.year).slice(-2)}`;
+
+  function threadVenues(papers) {
+    const venues = papers.filter(p => p.type !== 'preprint').map(shortVenue);
+    const preprints = papers.length - venues.length;
+    const parts = preprints ? [...venues, `${preprints} preprint${preprints > 1 ? 's' : ''}`] : venues;
+    return parts.length ? `(${parts.join(', ')})` : '';
+  }
+
   function renderThreadPapers() {
     const byNewest = (x, y) => y.year - x.year || (x.type === 'preprint') - (y.type === 'preprint');
     document.querySelectorAll('.thread[data-topic]').forEach(thread => {
       const slot = thread.querySelector('.thread-papers');
-      const items = pubs.filter(p => p.topic === thread.dataset.topic).sort(byNewest).map(p => {
+      const papers = pubs.filter(p => p.topic === thread.dataset.topic).sort(byNewest);
+      const venuesSlot = thread.querySelector('.thread-venues');
+      if (venuesSlot) venuesSlot.textContent = threadVenues(papers);
+      const items = papers.map(p => {
         const href = p.doi ? `https://doi.org/${p.doi}` : `https://arxiv.org/abs/${p.arxiv}`;
         const tag = p.type === 'preprint' ? `arXiv ${p.year}` : `${p.venue} ${p.year}`;
         const summaryText = p.summary;
@@ -159,6 +172,8 @@
   // Nothing reacts to scrolling. Opening a section gives its items a short fade-in.
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const FOLD_ITEMS = ':scope > .news > li, .pub-list > *, :scope .more, .thread';
+  const reveal = (item, n) => item.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 360, delay: Math.min(n, 6) * 40, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
   document.querySelectorAll('details.fold').forEach(fold => {
     fold.addEventListener('toggle', () => {
       if (!fold.open || reducedMotion.matches) return;
@@ -168,9 +183,15 @@
       body.querySelectorAll(FOLD_ITEMS).forEach(item => {
         const r = item.getBoundingClientRect();
         if (r.bottom < 0 || r.top > window.innerHeight) return;
-        item.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
-          { duration: 360, delay: Math.min(n++, 6) * 40, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
+        reveal(item, n++);
       });
+    });
+  });
+  // Research threads start folded to one line each; opening one reveals its description and papers.
+  document.querySelectorAll('details.thread').forEach(thread => {
+    thread.addEventListener('toggle', () => {
+      if (!thread.open || reducedMotion.matches) return;
+      thread.querySelectorAll('.thread-body > *').forEach(reveal);
     });
   });
 
